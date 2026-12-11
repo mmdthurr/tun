@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"time"
 	"tun/core/utils"
 
 	"github.com/xtaci/smux"
@@ -52,19 +53,21 @@ func (ss *SmuxS2C) Route(c net.Conn) {
 
 	// this is buggy
 	i := 0
-	for i <= ss.RetryOnWrite {
+	for i < ss.RetryOnWrite {
 		i++
-		stream = ss.SmuxPool.OpenStream(context.Background())
-		if stream == nil {
-			return
+		select {
+		case <-time.After(1 * time.Second):
+			stream = ss.SmuxPool.OpenStream(context.Background())
+			if stream == nil {
+				return
+			}
+		default:
+			_, err := stream.Write(readbuff)
+			if err != nil {
+				return
+			}
+			i = ss.RetryOnWrite
 		}
-		_, err := stream.Write(readbuff)
-		if err != nil {
-			return
-		} else {
-			break
-		}
-
 	}
 
 	utils.Copy(stream, c)
