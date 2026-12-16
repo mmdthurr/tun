@@ -59,6 +59,12 @@ func (p *Pool) nextStream() int {
 }
 
 func (p *Pool) OpenStream(ctx context.Context) *smux.Stream {
+
+	// avoid hanging on p.mu.lock()
+	if len(p.SmuxSession) == 0 {
+		return nil
+	}
+
 	p.mu.Lock()
 	defer p.mu.Unlock()
 
