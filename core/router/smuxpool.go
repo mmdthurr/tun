@@ -43,6 +43,18 @@ func (p *Pool) Remove(session *smux.Session) bool {
 	return false
 }
 
+func (p *Pool) RemoveNoLock(session *smux.Session) bool {
+
+	for i, s := range p.SmuxSession {
+		if s == session {
+			p.SmuxSession = append(p.SmuxSession[:i], p.SmuxSession[i+1:]...)
+			session.Close()
+			return true
+		}
+	}
+	return false
+}
+
 // only should be called from OpenStream function
 func (p *Pool) nextStream() int {
 	if len(p.SmuxSession) == 0 {
@@ -81,7 +93,7 @@ func (p *Pool) OpenStream(ctx context.Context) *smux.Stream {
 			if err == smux.ErrGoAway {
 				continue
 			} else if err != nil {
-				go p.Remove(p.SmuxSession[ns])
+				p.RemoveNoLock(p.SmuxSession[ns])
 				continue
 			}
 			return stream
